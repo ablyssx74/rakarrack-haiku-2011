@@ -31,11 +31,13 @@ extern uint32_t g_HaikuDetectedRate;
 extern int32 g_HaikuDetectedFrames;
 
 extern "C" {
+#ifndef __VOS__
 	int snd_seq_event_output_direct(snd_seq_t *seq, snd_seq_event_t *ev) { 
         return 0; 
 	}
     int snd_seq_connect_from(snd_seq_t *seq, int my_port, int src_client, int src_port) { return 0; }
     int snd_seq_connect_to(snd_seq_t *seq, int my_port, int dest_client, int dest_port) { return 0; }        
+#endif
     int jack_port_connected(const jack_port_t port) { 
         return 1; 
    		 }
@@ -121,6 +123,7 @@ extern "C" {
     int jack_midi_event_get(jack_midi_event_t* e, void* b, uint32_t i) { return 0; }
     void jack_midi_event_write(void* b, jack_nframes_t t, const jack_midi_data_t* d, size_t s) {}
 
+#ifndef __VOS__	// V\OS links the real libasound (src/vos_midi.cpp)
     // --- ALSA Stubs ---
     int snd_seq_open(snd_seq_t** s, const char* n, int st, int m) { *s = (snd_seq_t*)0x5678; return 0; }
     int snd_seq_set_client_name(snd_seq_t* s, const char* n) { return 0; }
@@ -134,6 +137,7 @@ extern "C" {
     void snd_seq_ev_set_noteoff(snd_seq_event_t* ev, int c, int k, int v) {}
     void snd_seq_ev_set_subs(snd_seq_event_t* ev) {}
     void snd_seq_ev_set_direct(snd_seq_event_t* ev) {}
+#endif
 }
 #if defined(__x86_64__)
     // Do notta
@@ -164,10 +168,12 @@ static const char *
 HaikuResolveDir(const char *subPath, const char *compiledDefault, char *buf, size_t size)
 {
 	struct stat st;
+#ifndef __VOS__
 	if (find_path((const void *)&HaikuResolveDir, B_FIND_PATH_DATA_DIRECTORY,
 			subPath, buf, size) == B_OK
 		&& stat(buf, &st) == 0 && S_ISDIR(st.st_mode))
 		return buf;
+#endif
 	strlcpy(buf, compiledDefault, size);
 	return buf;
 }

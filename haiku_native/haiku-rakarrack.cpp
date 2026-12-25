@@ -15,12 +15,18 @@
  */
 
 #include <app/Looper.h>
+#ifndef __VOS__
 #include <BufferProducer.h>
+#endif
 #include <Application.h>
 #include <Message.h>
 #include <Archivable.h>
+#ifndef __VOS__
 #include <TimeSource.h>
+#endif
+#ifndef __VOS__
 #include <MediaEventLooper.h>
+#endif
 
 #include <OS.h>
 #include <syslog.h>

@@ -33,7 +33,11 @@
 Waveshaper::Waveshaper()
 {
   
-  
+
+    // The saved setting's default is 5, which the menu and this switch do not have: period_coeff stayed unset and the
+    // shaper worked on no samples at all, so the distortion effects did not distort.
+    if (Wave_res_amount < 0 || Wave_res_amount > 4) Wave_res_amount = 1;
+
     switch(Wave_res_amount) {
     case 0:
     period_coeff = 1;

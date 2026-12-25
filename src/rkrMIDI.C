@@ -41,6 +41,9 @@
 #include <string.h> 
 
 #include "rakarrack.h" 
+#ifdef __VOS__
+#include "vos_midi.h"
+#endif
 extern RKRGUI *rakgui; 
 
 
@@ -494,6 +497,37 @@ RKR::checkonoff(int miraque)
 
 }
 
+#ifdef __VOS__
+// V\OS: MIDI goes through the ALSA sequencer (vos_midi.cpp), which MIDI hardware connects to.
+static void VosMidiReceived(void* cookie, const unsigned char* data, size_t length) {
+    if (data[0] == 0xF0) return;	// no system exclusive
+
+    uchar message[3] = { data[0], length > 1 ? data[1] : (uchar)0, length > 2 ? data[2] : (uchar)0 };
+    jack_midi_event_t event;
+    event.buffer = (jack_midi_data_t*)message;
+    event.size = length;
+    event.time = 0;
+    // (it also passes the message on to the output)
+    ((RKR*)cookie)->jack_process_midievents(&event);
+}
+
+void RKR::Conecta() {
+    IsCoIn = VosMidiStart(VosMidiReceived, this) ? 1 : 0;
+}
+
+void RKR::conectaaconnect() {}
+void RKR::disconectaaconnect() {}
+
+void RKR::SendHaikuMidi(uchar status, uchar data1, uchar data2) {
+    uchar message[3] = { status, data1, data2 };
+    VosMidiSend(message, 3);
+}
+
+void RKR::MidiShutdown() {
+    VosMidiStop();
+}
+
+#else
 // --- THE INPUT HANDLER ---
 class RkrHaikuMidiIn : public BMidiLocalConsumer {
 public:
@@ -703,6 +737,7 @@ void RKR::MidiShutdown() {
         fMidiOutPort = nullptr;
     }
 }
+#endif
 
 
 void

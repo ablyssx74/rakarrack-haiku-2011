@@ -86,7 +86,11 @@ RKR *rk = nullptr;
 RKRGUI *rakgui = nullptr; 
 
 extern bool haiku_mode;
-bool haiku_mode = false;  
+#ifdef __VOS__
+bool haiku_mode = true;		// V\OS: the native interface; -f opens FLTK's, which needs the X server
+#else
+bool haiku_mode = false;
+#endif  
 
 
 
@@ -99,6 +103,9 @@ static size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* use
 }
 
 static int32 BackgroundUpdateChecker(void* data) {
+#ifdef __VOS__
+	return B_OK;	// the Ablyss Package Manager offers updates
+#endif
     // Wait a brief 5 seconds after application boot to allow UI rendering to finalize completely
     snooze(5000000);
 
@@ -181,6 +188,9 @@ show_help ()
   fprintf (stderr,
 	   "  -h ,     --help \t\t\t display command-line help and exit\n");
   fprintf (stderr, "  -n ,     --no-gui \t\t\t disable GUI\n");
+#ifdef __VOS__
+  fprintf (stderr, "  -f ,     --fltk \t\t\t the FLTK interface instead of the native one\n");
+#endif
   fprintf (stderr, "  -D ,     --debug \t\t\t enable verbose debug logging\n"); 
   fprintf (stderr, "  -H ,     --haiku \t\t\t enable testing haiku native code\n"); 
   fprintf (stderr, "  -l File, --load=File \t\t\t loads preset\n");
@@ -386,6 +396,9 @@ main (int argc, char *argv[])
         {"no-gui", 0, NULL, 'n'},
         {"debug", 0, 0, 'D'},
         {"haiku", 0, 0, 'H'},
+#ifdef __VOS__
+        {"fltk", 0, 0, 'f'},
+#endif
         {"dump-preset-names", 0, NULL, 'x'},
         {"help", 0, NULL, 'h'},
         {"session",1,NULL,'u'},
@@ -399,9 +412,12 @@ main (int argc, char *argv[])
     int needtodump = 0;
     opterr = 0;
     int option_index = 0, opt;
-    while ((opt = getopt_long(argc, argv, "l:b:p:u:nDxhH", opts, &option_index)) != -1) {
+    while ((opt = getopt_long(argc, argv, "l:b:p:u:nDxhHf", opts, &option_index)) != -1) {
         switch (opt) {
             case 'H': haiku_mode = true; break;
+#ifdef __VOS__
+            case 'f': haiku_mode = false; break;
+#endif
             case 'D': gDebugMode = true; break;
             case 'n': gui = 0; break;
             case 'h': exitwithhelp = 1; break;
@@ -489,6 +505,13 @@ main (int argc, char *argv[])
         if (needtoloadfile && filetoload) rkr.loadfile(filetoload);
         if (needtoloadbank && banktoload) rkr.loadbank(banktoload);
 
+#ifdef __VOS__
+        // FLTK reads the arguments too, and prints its help for one it does not know
+        int kept = 1;
+        for (int i = 1; i < argc; i++)
+            if (strcmp(argv[i], "-f") != 0 && strcmp(argv[i], "--fltk") != 0) argv[kept++] = argv[i];
+        argv[argc = kept] = NULL;
+#endif
         if (gui) rakgui = new RKRGUI(argc, argv, &rkr);
         
         rkr.InitMIDI ();

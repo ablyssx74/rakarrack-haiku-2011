@@ -26,12 +26,16 @@
 
 
 #include <app/Looper.h>
+#ifndef __VOS__
 #include <media/BufferProducer.h>
+#endif // !__VOS__
 #include <app/Application.h>
 #include <app/Message.h>
 #include <support/Archivable.h>
+#ifndef __VOS__
 #include <media/TimeSource.h>
 #include <media/MediaEventLooper.h>
+#endif // !__VOS__
 #include <SupportDefs.h>
 #include <OS.h>
 #include <syslog.h>
@@ -51,8 +55,10 @@ extern bool gDebugMode;
 #define STR(x) STR_HELPER(x)
 
 // Media Kit & System
+#ifndef __VOS__
 #include <media/SoundPlayer.h>
 #include <media/MediaRoster.h>
+#endif // !__VOS__
 
 #include "jack.h"
 #include "global.h"
@@ -65,11 +71,13 @@ extern bool gDebugMode;
 #include <pthread.h>
 #include <OS.h>
 
+#ifndef __VOS__
 #include <media/BufferConsumer.h>
 #include <media/Buffer.h>
 #include <media/MediaNode.h>
 
 #include <media/BufferGroup.h>
+#endif // !__VOS__
 #include <MidiProducer.h>
 #include <MidiConsumer.h>
 #include <xmmintrin.h>
@@ -83,12 +91,14 @@ extern bool gDebugMode;
 #include <dirent.h>        // opendir()/readdir() -- /dev/audio/hmulti scan
 #include <string>
 
+#ifndef __VOS__
 // Forward Declarations
 status_t ConnectHardwareToRakarrack();
 
 // Prototypes
 void HaikuAudioCallback(void *cookie, void *buffer, size_t size, const media_raw_audio_format &format);
 void HaikuRecordCallback(void *cookie, void *buffer, size_t size, const media_raw_audio_format &format);
+#endif
 int jackprocess (jack_nframes_t nframes, void *arg);
 
 // Globals (Only define these ONCE here)
@@ -97,15 +107,18 @@ extern float input_buffer_R[8192];
 extern float temp_buffer_L[8192];
 extern float temp_buffer_R[8192];
 
+#ifndef __VOS__
 class RakInputNode; // Forward declaration
 static RakInputNode *inNode = NULL; 
 static BSoundPlayer *outPlayer = NULL;
 //static BSoundPlayer *inPlayer = NULL;
+#endif
 extern pthread_mutex_t jmutex;
 extern RKR *JackOUT;
 extern "C" RKR *rk;
 
 
+#ifndef __VOS__
 // Persistent handles for shutdown
 media_node   gInputNode;
 media_node   gPlayerNode;
@@ -113,6 +126,7 @@ media_output gInputOutput;
 media_input  gPlayerInput;
 
 
+#endif // !__VOS__
 class SimpleRingBuffer {
 public:
     float *buffer;
@@ -201,6 +215,7 @@ SimpleRingBuffer* rbOutputLeft = NULL;
 SimpleRingBuffer* rbOutputRight = NULL;
 
 // Inherit ONLY from BBufferConsumer (which already includes BMediaNode)
+#ifndef __VOS__
 class RakInputNode : public BBufferConsumer, public BMediaEventLooper {
 public:
     RakInputNode() 
@@ -458,6 +473,7 @@ public:
 }
 
 
+#endif // !__VOS__
 extern "C" {
 
     char** jack_get_ports(jack_client_t *, const char *, const char *, unsigned long);
@@ -475,6 +491,7 @@ jack_port_t *jack_midi_in, *jack_midi_out;
 
 int jackprocess (jack_nframes_t nframes, void *arg);
 
+#ifndef __VOS__
 extern "C" bigtime_t estimate_max_scheduling_latency();
 
 
@@ -809,10 +826,15 @@ int JACKstart(RKR * rkr_, jack_client_t * jackclient_) {
 }
 
 
+#endif // !__VOS__
 int jackprocess (jack_nframes_t nframes, void *arg)
 {
 	
+#ifdef __VOS__
+	static bool priority_set = true;	// PipeWire's thread is real-time already
+#else
 	static bool priority_set = false;
+#endif
 	if (!priority_set) {    
     	thread_id thisThread = find_thread(NULL); 
   	  	set_thread_priority(thisThread, B_REAL_TIME_PRIORITY);    
@@ -948,6 +970,7 @@ actualiza_tap(double val)
     JackOUT->Tap_Display=1;
 }
 
+#ifndef __VOS__
 status_t ConnectHardwareToRakarrack() {
     BMediaRoster* roster = BMediaRoster::Roster();
     if (!roster || !inNode) return B_ERROR;
@@ -1105,3 +1128,9 @@ extern "C" void HaikuAudioShutdown() {
     printf("[Rakarrack] Shutdown complete.\n");
 }
 
+
+#endif // !__VOS__
+
+#ifdef __VOS__
+#include "vos_audio.h"   // V\OS: a PipeWire filter node instead of Haiku's media nodes
+#endif

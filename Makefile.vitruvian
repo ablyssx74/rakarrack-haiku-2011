@@ -1,0 +1,34 @@
+# rakarrack on V\OS (make -f Makefile.vitruvian, then ./package-vitruvian.sh): the native interface, with its audio through a
+# PipeWire filter node (src/vos_audio.h). Needs the FLTK 1.3, FFTW 3, libsamplerate, libsndfile, ALSA, libXpm and curl development
+# packages.
+OUT := out-vitruvian
+REVISION := $(lastword $(subst -, ,$(shell tr -d 'v \r\n' < VERSION)))
+# the sources of src/Makefile.am, and the Haiku port's own two files
+SRCS := $(addprefix src/,$(shell sed -n '/^rakarrack_SOURCES/,/^$$/p' src/Makefile.am | grep -o '[A-Za-z0-9_]*\.\(C\|cxx\)')) \
+	haiku_stubs.cpp haiku_native/haiku-rakarrack.cpp
+OBJS := $(patsubst %,$(OUT)/%.o,$(SRCS)) $(OUT)/vos_midi.o
+# -Ijack and -I. give the port's stand-ins for the JACK and ALSA headers, so the real ones are never picked up
+CXXFLAGS = -O2 -ffast-math -w -fpermissive -ffunction-sections -fdata-sections -D__HAIKU__ -DHAIKU_PORT_REVISION=$(REVISION) \
+	-Ivitruvian -Ijack -I. -Isrc -include jack/jack.h $$(pkg-config --cflags vos) $$(fltk-config --cxxflags)
+LIBS = -lfftw3 -lsamplerate -lsndfile $$(fltk-config --use-images --use-forms --ldflags) -lXpm -lcurl \
+	$$(pkg-config --libs vos) -lmedia2 -lmidi2 -ltranslation -lnetwork -ltracker -lasound -lpthread
+
+.DELETE_ON_ERROR:
+all: $(OUT)/Rakarrack
+
+$(OUT)/%.o: % VERSION vitruvian/config.h
+	@mkdir -p $(dir $@)
+	$(CXX) $(CXXFLAGS) -c -x c++ $< -o $@
+
+$(OUT)/src/jack.C.o: src/vos_audio.h
+$(OUT)/src/rkrMIDI.C.o $(OUT)/src/MIDIConverter.C.o: src/vos_midi.h
+
+# without -I., so that this one gets the real ALSA header
+$(OUT)/vos_midi.o: src/vos_midi.cpp src/vos_midi.h
+	@mkdir -p $(dir $@)
+	$(CXX) -O2 -Wall -Isrc -c $< -o $@
+
+$(OUT)/Rakarrack: $(OBJS) rakarrack.rdef
+	$(CXX) -o $@ $(OBJS) -Wl,--gc-sections $(LIBS)
+	rc -o $(OUT)/rakarrack.rsrc rakarrack.rdef
+	xres -o $@ $(OUT)/rakarrack.rsrc

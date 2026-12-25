@@ -15,6 +15,9 @@
 #include <stdlib.h>
 #include <math.h>
 #include "global.h"
+#ifdef __VOS__
+#include "vos_midi.h"
+#endif
 #include <Midi2Defs.h>
 #include <MidiEndpoint.h>
 #include <MidiProducer.h>
@@ -292,9 +295,14 @@ void MIDIConverter::MIDI_Send_Note_On(int nota) {
     if (velocity < 1) velocity = 1;
 
     // 2. Haiku Midi Kit Spray
+#ifdef __VOS__
+    unsigned char on[3] = { (unsigned char)(0x90 | channel), (unsigned char)anota, (unsigned char)velocity };
+    VosMidiSend(on, 3);
+#else
     if (fHaikuMidiOut) {
         fHaikuMidiOut->SprayNoteOn(channel, anota, velocity, system_time());
     }
+#endif
 
     // 3. INTERNAL TRACKING (Fixing the index bug)
     // We use ev_count FIRST, then increment.
@@ -324,11 +332,16 @@ void MIDIConverter::MIDI_Send_Note_Off(int nota) {
     }
 
     // 3. Haiku Midi Kit Spray (Direct)
+#ifdef __VOS__
+    unsigned char off[3] = { (unsigned char)(0x80 | channel), (unsigned char)anota, 0 };
+    VosMidiSend(off, 3);
+#else
     if (fHaikuMidiOut) {
         fHaikuMidiOut->SprayNoteOff(channel, anota, 0, system_time());
     } else {
         return; // No sense recording events if there's no output
     }
+#endif
 
     // 4. Record Event (For Internal Tracking/Jack)
     // Use the current ev_count, then increment AFTER
